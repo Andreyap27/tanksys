@@ -251,7 +251,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn btn-secondary" onclick="closeAddPinjamanModal()">Batal</button>
-            <button class="btn btn-primary" onclick="submitAddPinjaman()">Simpan</button>
+            <button class="btn btn-primary" data-save-btn onclick="submitAddPinjaman()">Simpan</button>
         </div>
     </div>
 </div>
@@ -288,7 +288,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn btn-secondary" onclick="closeEditPinjamanModal()">Batal</button>
-            <button class="btn btn-primary" onclick="submitEditPinjaman()">Update</button>
+            <button class="btn btn-primary" data-save-btn onclick="submitEditPinjaman()">Update</button>
         </div>
     </div>
 </div>
@@ -376,7 +376,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn btn-danger" onclick="closeGenerateModal()">Batal</button>
-            <button class="btn btn-primary" onclick="submitGenerate()">
+            <button class="btn btn-primary" data-save-btn onclick="submitGenerate()">
                 <i data-lucide="save" style="width:14px;height:14px;"></i>
                 Generate & Kirim Approval
             </button>
@@ -423,7 +423,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn btn-danger" onclick="closeEditSlipModal()">Batal</button>
-            <button class="btn btn-primary" onclick="updateSlip()">Update</button>
+            <button class="btn btn-primary" data-save-btn onclick="updateSlip()">Update</button>
         </div>
     </div>
 </div>

@@ -215,7 +215,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn btn-danger" onclick="closeCreateModal()">Batal</button>
-            <button class="btn btn-primary" onclick="storeUK()">Simpan</button>
+            <button class="btn btn-primary" data-save-btn onclick="storeUK()">Simpan</button>
         </div>
     </div>
 </div>
@@ -269,7 +269,7 @@
         </div>
         <div class="modal-footer">
             <button class="btn btn-danger" onclick="closeEditModal()">Batal</button>
-            <button class="btn btn-primary" onclick="updateUK()">Update</button>
+            <button class="btn btn-primary" data-save-btn onclick="updateUK()">Update</button>
         </div>
     </div>
 </div>

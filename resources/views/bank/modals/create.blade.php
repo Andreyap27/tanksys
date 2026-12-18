@@ -49,7 +49,7 @@
                 <i data-lucide="x" style="width:15px;height:15px;"></i>
                 Batal
             </button>
-            <button class="btn btn-primary" onclick="storeTrx()">
+            <button class="btn btn-primary" data-save-btn onclick="storeTrx()">
                 <i data-lucide="save" style="width:15px;height:15px;"></i>
                 Simpan
             </button>

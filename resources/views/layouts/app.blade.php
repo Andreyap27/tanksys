@@ -191,6 +191,36 @@
             }
         }, true);
 
+        // ── Duplicate Submit Guard ────────────────────────────────────────────
+        // Safety net for every button (including table action icons and native confirm()):
+        // an identical mutating request (same method + URL + payload) that is still in flight
+        // is dropped silently, so a double click can never create the same data twice.
+        const _inflightMutations = new Set();
+
+        function _mutationKey(config) {
+            let body = '';
+            try { body = typeof config.data === 'string' ? config.data : JSON.stringify(config.data ?? ''); } catch (e) {}
+            return (config.method || 'get').toLowerCase() + ' ' + config.url + ' ' + body;
+        }
+
+        function _releaseMutation(config) {
+            if (config && config._mutationKey) {
+                _inflightMutations.delete(config._mutationKey);
+                config._mutationKey = null;
+            }
+        }
+
+        axios.interceptors.response.use(
+            function(response) {
+                _releaseMutation(response.config);
+                return response;
+            },
+            function(error) {
+                _releaseMutation(error.config);
+                return Promise.reject(error);
+            }
+        );
+
         // Request interceptor — only fires when axios actually sends a request
         axios.interceptors.request.use(function(config) {
             if (_pendingClickBtn) {
@@ -216,6 +246,25 @@
                 return Promise.reject(error);
             }
         );
+
+        // Duplicate guard request interceptor. Registered last on purpose: axios runs request
+        // interceptors last-registered-first, so a blocked duplicate never reaches the save
+        // button interceptor above (which would leave a spinner that never resets).
+        axios.interceptors.request.use(function(config) {
+            const method = (config.method || 'get').toLowerCase();
+            if (!['post', 'put', 'patch', 'delete'].includes(method)) return config;
+
+            const key = _mutationKey(config);
+            if (_inflightMutations.has(key)) {
+                console.warn('[duplicate-submit] blocked:', method.toUpperCase(), config.url);
+                _pendingClickBtn = null;
+                // Never settles: the duplicate call shows no error, the first request handles the UI
+                return new Promise(() => {});
+            }
+            _inflightMutations.add(key);
+            config._mutationKey = key;
+            return config;
+        });
 
         function _resetSaveBtn(config) {
             const btn = config?._saveBtn;
