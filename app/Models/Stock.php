@@ -52,6 +52,18 @@ class Stock extends Model
         return (float) ($query->sum('qty_in') - $query->sum('qty_out'));
     }
 
+    /**
+     * Soft-delete every active stock row of a reference (not only the first),
+     * so leftover duplicates are cleaned up too. Runs model events to fill deleted_by.
+     */
+    public static function removeFor(Model $reference): void
+    {
+        static::where('reference_type', $reference::class)
+            ->where('reference_id', $reference->getKey())
+            ->get()
+            ->each->delete();
+    }
+
     protected static function booted()
     {
         static::deleting(function ($model) {

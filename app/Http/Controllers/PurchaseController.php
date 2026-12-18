@@ -114,8 +114,11 @@ class PurchaseController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $purchase) {
+            // Lock row so concurrent submits (double click) run one after another
+            $purchase = Purchase::whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+
             if (in_array($purchase->status, ['approved', 'paid'])) {
-                $purchase->stock?->delete();
+                Stock::removeFor($purchase);
             }
 
             $purchase->update([
@@ -158,8 +161,10 @@ class PurchaseController extends Controller
         }
 
         DB::transaction(function () use ($purchase) {
+            $purchase = Purchase::whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+
             if (in_array($purchase->status, ['approved', 'paid'])) {
-                $purchase->stock?->delete();
+                Stock::removeFor($purchase);
             }
             $purchase->delete();
         });
@@ -177,10 +182,16 @@ class PurchaseController extends Controller
             return response()->json(['message' => 'Purchase ini sudah diproses sebelumnya.'], 422);
         }
 
-        DB::transaction(function () use ($purchase) {
+        $approved = DB::transaction(function () use ($purchase) {
+            // Lock row and re-check status: concurrent approve must not create a second stock row
+            $purchase = Purchase::whereKey($purchase->id)->lockForUpdate()->firstOrFail();
+            if ($purchase->status !== 'pending') {
+                return false;
+            }
+
             $purchase->update([
                 'date'        => $purchase->date->toDateString() . ' ' . now()->format('H:i:s'),
-            'status'      => 'approved',
+                'status'      => 'approved',
                 'approved_by' => auth()->id(),
                 'approved_at' => now(),
             ]);
@@ -196,7 +207,13 @@ class PurchaseController extends Controller
                 'qty_in'         => (float) $purchase->quantity + (float) $purchase->extra,
                 'qty_out'        => 0,
             ]);
+
+            return true;
         });
+
+        if (!$approved) {
+            return response()->json(['message' => 'Purchase ini sudah diproses sebelumnya.'], 422);
+        }
 
         // Notify creator
         Notification::send([$purchase->created_by], 'info', 'Purchase Disetujui',

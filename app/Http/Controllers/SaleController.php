@@ -169,8 +169,11 @@ class SaleController extends Controller
         }
 
         DB::transaction(function () use ($request, $sale, $extra) {
+            // Lock row so concurrent submits (double click) run one after another
+            $sale = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
+
             if (in_array($sale->status, ['approved', 'paid'])) {
-                $sale->stock?->delete();
+                Stock::removeFor($sale);
             }
 
             $sale->update([
@@ -214,8 +217,10 @@ class SaleController extends Controller
         }
 
         DB::transaction(function () use ($sale) {
+            $sale = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
+
             if (in_array($sale->status, ['approved', 'paid'])) {
-                $sale->stock?->delete();
+                Stock::removeFor($sale);
             }
             $sale->delete();
         });
@@ -243,7 +248,13 @@ class SaleController extends Controller
             ], 422);
         }
 
-        DB::transaction(function () use ($sale) {
+        $approved = DB::transaction(function () use ($sale) {
+            // Lock row and re-check status: concurrent approve must not create a second stock row
+            $sale = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
+            if ($sale->status !== 'pending') {
+                return false;
+            }
+
             $sale->update([
                 'date'        => $sale->date->toDateString() . ' ' . now()->format('H:i:s'),
                 'status'      => 'approved',
@@ -262,7 +273,13 @@ class SaleController extends Controller
                 'qty_in'         => 0,
                 'qty_out'        => (float) $sale->quantity + (float) $sale->extra,
             ]);
+
+            return true;
         });
+
+        if (!$approved) {
+            return response()->json(['message' => 'Penjualan ini sudah diproses sebelumnya.'], 422);
+        }
 
         Notification::send([$sale->created_by], 'info', 'Penjualan Disetujui',
             'Penjualan ' . $sale->invoice_number . ' telah disetujui.',

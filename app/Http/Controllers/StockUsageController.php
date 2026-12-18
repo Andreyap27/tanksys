@@ -81,7 +81,10 @@ class StockUsageController extends Controller
         ]);
 
         DB::transaction(function () use ($request, $stockUsage) {
-            $stockUsage->stock?->delete();
+            // Lock row so concurrent submits (double click) run one after another
+            $stockUsage = StockUsage::whereKey($stockUsage->id)->lockForUpdate()->firstOrFail();
+
+            Stock::removeFor($stockUsage);
 
             $stockUsage->update([
                 'date'      => $request->date . ' ' . now()->format('H:i:s'),
@@ -113,7 +116,9 @@ class StockUsageController extends Controller
         }
 
         DB::transaction(function () use ($stockUsage) {
-            $stockUsage->stock?->delete();
+            $stockUsage = StockUsage::whereKey($stockUsage->id)->lockForUpdate()->firstOrFail();
+
+            Stock::removeFor($stockUsage);
             $stockUsage->delete();
         });
 

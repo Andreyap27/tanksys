@@ -181,7 +181,6 @@
 
         // ── Save Button Loading Animation ─────────────────────────────────────
         const _saveBtnSpinnerHtml = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" style="width:15px;height:15px;flex-shrink:0;animation:spin .7s linear infinite;"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4" style="opacity:.3"/><path fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/></svg>`;
-        let _activeSaveBtn = null;
         let _pendingClickBtn = null;
 
         // Capture click — store the candidate button but don't disable it yet
@@ -195,10 +194,13 @@
         // Request interceptor — only fires when axios actually sends a request
         axios.interceptors.request.use(function(config) {
             if (_pendingClickBtn) {
-                _activeSaveBtn = _pendingClickBtn;
-                _activeSaveBtn._origHTML = _activeSaveBtn.innerHTML;
-                _activeSaveBtn.disabled = true;
-                _activeSaveBtn.innerHTML = _saveBtnSpinnerHtml + ' Menyimpan...';
+                const btn = _pendingClickBtn;
+                btn._origHTML = btn.innerHTML;
+                btn.disabled = true;
+                btn.innerHTML = _saveBtnSpinnerHtml + ' Menyimpan...';
+                // Tie the button to this request only, so other requests (e.g. notification
+                // polling) finishing first cannot re-enable it while the save is in flight
+                config._saveBtn = btn;
             }
             _pendingClickBtn = null;
             return config;
@@ -206,19 +208,19 @@
 
         axios.interceptors.response.use(
             function(response) {
-                _resetSaveBtn();
+                _resetSaveBtn(response.config);
                 return response;
             },
             function(error) {
-                _resetSaveBtn();
+                _resetSaveBtn(error.config);
                 return Promise.reject(error);
             }
         );
 
-        function _resetSaveBtn() {
-            if (!_activeSaveBtn) return;
-            const btn = _activeSaveBtn;
-            _activeSaveBtn = null;
+        function _resetSaveBtn(config) {
+            const btn = config?._saveBtn;
+            if (!btn) return;
+            config._saveBtn = null;
             btn.disabled = false;
             if (btn._origHTML) {
                 btn.innerHTML = btn._origHTML;
